@@ -8,6 +8,7 @@ import {
   formatMinutesShort,
   getScoreColor,
 } from "@/components/dashboard/dashboard-helpers";
+import { EntryComments } from "@/components/dashboard/EntryComments";
 import { NotePoints } from "@/components/dashboard/NotePoints";
 import { PriorityChip } from "@/components/dashboard/PriorityChip";
 import type { DailyEntry, MetricDefinition, MetricValue } from "@/components/dashboard/dashboard-types";
@@ -100,7 +101,7 @@ export function DayDetailModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">Day detail</p>
@@ -155,6 +156,9 @@ export function DayDetailModal({
             <PriorityChip priority={weekPriority} className="mt-2" />
           </div>
         ) : null}
+
+        {/* Keyed so paging to another day starts with a fresh list and empty draft. */}
+        <EntryComments key={entry.id} entryId={entry.id} entryOwnerId={entry.user_id} />
 
         <div className="mt-5 flex items-center justify-between border-t border-zinc-100 pt-4 dark:border-zinc-800">
           <button

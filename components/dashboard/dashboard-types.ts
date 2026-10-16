@@ -55,7 +55,18 @@ export type WeeklyPriority = {
   updated_at: string;
 };
 
-export type ViewMode = "year" | "month" | "week";
+// A comment left on someone's day. Mirrors public.entry_comments; comments are
+// immutable, so there is no updated_at.
+export type EntryComment = {
+  id: number;
+  entry_id: number;
+  author_id: string;
+  author_username: string;
+  body: string;
+  created_at: string;
+};
+
+export type ViewMode ="year" | "month" | "week";
 
 export type DayCell = {
   dateKey: string;

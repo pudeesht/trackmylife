@@ -18,6 +18,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: 9,
+    date: "2026-10-17",
+    tag: "new",
+    title: "Comments on public days",
+    description:
+      "Open any day on a public Daymap and leave a short comment. If your Daymap is public, people can comment on your days too - you can delete any comment left on yours. New comments show up under the Comments button at the top of your dashboard.",
+  },
+  {
     id: 8,
     date: "2026-09-06",
     tag: "improved",

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase/client";
+import { CommentsInbox, type InboxComment } from "@/components/dashboard/CommentsInbox";
 import { DayDetailModal } from "@/components/dashboard/DayDetailModal";
 import {
   buildCurrentWeek,
@@ -20,6 +21,7 @@ import {
 } from "@/components/dashboard/dashboard-helpers";
 import type {
   DailyEntry,
+  EntryComment,
   MetricDefinition,
   MetricValue,
   ViewMode,
@@ -91,6 +93,12 @@ export default function DashboardPage() {
   const [activeUtilityPanel, setActiveUtilityPanel] = useState<UtilityPanel>("none");
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isWhatsNewOpen, setIsWhatsNewOpen] = useState(false);
+  const [isCommentsOpen, setIsCommentsOpen] = useState(false);
+  const [inboxComments, setInboxComments] = useState<InboxComment[]>([]);
+  const [commentsSeenAt, setCommentsSeenAt] = useState<string | null>(null);
+  // What the list highlights while open; frozen at open time so marking read
+  // doesn't wipe the "New" labels out from under the user.
+  const [inboxSeenAt, setInboxSeenAt] = useState<string | null>(null);
   // Highest changelog id this browser has already seen; drives the "new" dot.
   // Read lazily on mount (guarded for SSR, where the header isn't rendered yet).
   const [seenChangelogId, setSeenChangelogId] = useState<number>(() => {
@@ -177,6 +185,54 @@ export default function DashboardPage() {
     setMetricValues((data ?? []) as MetricValue[]);
   }, []);
 
+  // Recent comments other people left on this user's days. Owner-visible via the
+  // entry_comments select policy; the inner join filters to their own entries.
+  // Kept apart from loadProfile so a missing day10 migration only breaks this.
+  const loadInboxComments = useCallback(async (userId: string) => {
+    const { data: seen } = await supabase
+      .from("profiles")
+      .select("comments_seen_at")
+      .eq("user_id", userId)
+      .maybeSingle<{ comments_seen_at: string | null }>();
+    setCommentsSeenAt(seen?.comments_seen_at ?? null);
+
+    const { data } = await supabase
+      .from("entry_comments")
+      .select("id, entry_id, author_id, author_username, body, created_at, daily_entries!inner(entry_date, user_id)")
+      .eq("daily_entries.user_id", userId)
+      .neq("author_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(30);
+
+    type Row = EntryComment & { daily_entries: { entry_date: string } };
+    const next = ((data ?? []) as unknown as Row[]).map(({ daily_entries, ...comment }) => ({
+      ...comment,
+      entry_date: daily_entries.entry_date,
+    }));
+    setInboxComments(next);
+    return next;
+  }, []);
+
+  const unreadCommentCount = useMemo(
+    () => inboxComments.filter((comment) => !commentsSeenAt || comment.created_at > commentsSeenAt).length,
+    [inboxComments, commentsSeenAt]
+  );
+
+  async function openComments() {
+    if (!user) return;
+    setActiveUtilityPanel("none");
+    setInboxSeenAt(commentsSeenAt);
+    setIsCommentsOpen(true);
+
+    // Mark read up to the newest comment's own (server) timestamp rather than the
+    // browser clock, so a skewed clock can't hide or resurrect comments.
+    const latest = (await loadInboxComments(user.id))[0]?.created_at;
+    if (latest && (!commentsSeenAt || latest > commentsSeenAt)) {
+      setCommentsSeenAt(latest);
+      await supabase.from("profiles").update({ comments_seen_at: latest }).eq("user_id", user.id);
+    }
+  }
+
   const loadProfile = useCallback(async (userId: string, fallbackEmail: string) => {
     const fallbackUsername = toUsernameCandidate(fallbackEmail);
     const { data, error } = await supabase
@@ -217,6 +273,7 @@ export default function DashboardPage() {
       await loadMetricDefinitions(data.session.user.id);
       await loadMetricValues(data.session.user.id);
       setIsCheckingSession(false);
+      loadInboxComments(data.session.user.id);
 
       // Surface release notes once per new release: open them automatically
       // when there's an entry this browser hasn't seen, then mark seen so it
@@ -247,13 +304,14 @@ export default function DashboardPage() {
       loadWeeklyPriorities(session.user.id);
       loadMetricDefinitions(session.user.id);
       loadMetricValues(session.user.id);
+      loadInboxComments(session.user.id);
     });
 
     return () => {
       isMounted = false;
       subscription.unsubscribe();
     };
-  }, [loadEntries, loadWeeklyPriorities, loadProfile, loadMetricDefinitions, loadMetricValues, router]);
+  }, [loadEntries, loadWeeklyPriorities, loadProfile, loadMetricDefinitions, loadMetricValues, loadInboxComments, router]);
 
   const email = user?.email ?? "";
   const username = useMemo(() => profileUsername || getEmailPrefix(email), [email, profileUsername]);
@@ -564,6 +622,23 @@ export default function DashboardPage() {
 
                 <button
                   type="button"
+                  onClick={openComments}
+                  className={`relative rounded-lg px-3 py-1.5 text-xs font-semibold uppercase tracking-wide transition ${
+                    isCommentsOpen
+                      ? "bg-emerald-600 text-white shadow-sm"
+                      : "border border-zinc-200 text-zinc-600 hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-zinc-600 dark:hover:bg-zinc-800"
+                  }`}
+                >
+                  Comments
+                  {unreadCommentCount ? (
+                    <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-zinc-900">
+                      {unreadCommentCount > 9 ? "9+" : unreadCommentCount}
+                    </span>
+                  ) : null}
+                </button>
+
+                <button
+                  type="button"
                   onClick={openWhatsNew}
                   className={`relative rounded-lg px-3 py-1.5 text-xs font-semibold uppercase tracking-wide transition ${
                     isWhatsNewOpen
@@ -713,6 +788,17 @@ export default function DashboardPage() {
         onClose={() => setIsWhatsNewOpen(false)}
       >
         <WhatsNewList />
+      </SettingsModal>
+
+      <SettingsModal open={isCommentsOpen} title="Comments on your days" onClose={() => setIsCommentsOpen(false)}>
+        <CommentsInbox
+          comments={inboxComments}
+          seenAt={inboxSeenAt}
+          onOpen={(comment) => {
+            setIsCommentsOpen(false);
+            openDayDetailByDate(comment.entry_date);
+          }}
+        />
       </SettingsModal>
 
       <SettingsModal open={isMetricsOpen} title="Custom metrics" onClose={() => setIsMetricsOpen(false)}>
