@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
   formatBedtime,
   formatDisplayDate,
@@ -10,7 +10,6 @@ import {
 } from "@/components/dashboard/dashboard-helpers";
 import { EntryComments } from "@/components/dashboard/EntryComments";
 import { NotePoints } from "@/components/dashboard/NotePoints";
-import { PriorityChip } from "@/components/dashboard/PriorityChip";
 import type { DailyEntry, MetricDefinition, MetricValue } from "@/components/dashboard/dashboard-types";
 
 type DayDetailModalProps = {
@@ -20,8 +19,6 @@ type DayDetailModalProps = {
   onNext: () => void;
   hasPrev: boolean;
   hasNext: boolean;
-  /** The priority set for the week this day belongs to (up to three points). */
-  weekPriority?: string | null;
   // Custom metric definitions plus every logged value; the modal picks out the
   // ones belonging to `entry.entry_date`.
   metricDefs?: MetricDefinition[];
@@ -35,7 +32,6 @@ export function DayDetailModal({
   onNext,
   hasPrev,
   hasNext,
-  weekPriority,
   metricDefs = [],
   metricValues = [],
 }: DayDetailModalProps) {
@@ -76,13 +72,21 @@ export function DayDetailModal({
     return rows;
   }, [entry, metricDefs, metricValues]);
 
+  const pressStartedOnBackdrop = useRef(false);
+
   useEffect(() => {
     if (!entry) {
       return;
     }
 
     function handleKeydown(event: KeyboardEvent) {
-      if (event.key === "ArrowLeft") {
+      if (event.key === "Escape") {
+        // Leave Escape alone while typing a comment so a draft isn't lost.
+        const target = event.target as HTMLElement | null;
+        if (target?.tagName !== "TEXTAREA" && target?.tagName !== "INPUT") {
+          onClose();
+        }
+      } else if (event.key === "ArrowLeft") {
         onPrev();
       } else if (event.key === "ArrowRight") {
         onNext();
@@ -91,7 +95,7 @@ export function DayDetailModal({
 
     window.addEventListener("keydown", handleKeydown);
     return () => window.removeEventListener("keydown", handleKeydown);
-  }, [entry, onPrev, onNext]);
+  }, [entry, onClose, onPrev, onNext]);
 
   if (!entry) {
     return null;
@@ -100,8 +104,22 @@ export function DayDetailModal({
   const scoreColor = getScoreColor(entry.score);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
-      <div className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
+    // Clicking the backdrop (anything outside the card) closes the modal. Only a
+    // press that both starts and ends on the backdrop counts, so dragging to
+    // select text inside the card and releasing outside doesn't close it.
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+      onMouseDown={(event) => {
+        pressStartedOnBackdrop.current = event.target === event.currentTarget;
+      }}
+      onClick={(event) => {
+        if (pressStartedOnBackdrop.current && event.target === event.currentTarget) {
+          onClose();
+        }
+        pressStartedOnBackdrop.current = false;
+      }}
+    >
+      <div role="dialog" aria-modal="true" className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">Day detail</p>
@@ -147,15 +165,6 @@ export function DayDetailModal({
           <p className="text-xs uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Note</p>
           <NotePoints note={entry.note} emptyLabel="No note added for this day." className="mt-2" />
         </div>
-
-        {weekPriority ? (
-          <div className="mt-4">
-            <p className="text-xs uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-              Priority that week
-            </p>
-            <PriorityChip priority={weekPriority} className="mt-2" />
-          </div>
-        ) : null}
 
         {/* Keyed so paging to another day starts with a fresh list and empty draft. */}
         <EntryComments key={entry.id} entryId={entry.id} entryOwnerId={entry.user_id} />

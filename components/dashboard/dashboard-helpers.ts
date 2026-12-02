@@ -22,33 +22,6 @@ function addDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
-// Returns the date key (YYYY-MM-DD) of the Sunday that starts the week
-// containing the given date key. Used to bucket entries/priorities by week.
-export function weekStartKey(dateKey: string): string {
-  return toDateKey(startOfWeek(fromDateKey(dateKey)));
-}
-
-// Moves a date key by a number of days, staying in local time.
-export function shiftDateKey(dateKey: string, days: number): string {
-  return toDateKey(addDays(fromDateKey(dateKey), days));
-}
-
-// "6 Sep – 12 Sep" for the Sunday-to-Saturday week starting at weekStart.
-export function formatWeekRange(weekStart: string): string {
-  const start = fromDateKey(weekStart);
-  const end = addDays(start, 6);
-  // Composed by hand rather than via a day+month locale format, which some
-  // runtimes render without the day number.
-  const short = (date: Date) => `${date.getDate()} ${date.toLocaleDateString(undefined, { month: "short" })}`;
-  return `${short(start)} – ${short(end)}`;
-}
-
-// Days left in the week that contains dateKey, counting that day itself.
-// Sunday (the first day) returns 7, Saturday returns 1.
-export function daysLeftInWeek(dateKey: string): number {
-  return 7 - fromDateKey(dateKey).getDay();
-}
-
 export function formatDisplayDate(value: string | Date, options?: { withWeekday?: boolean }): string {
   const date = typeof value === "string" ? fromDateKey(value) : value;
   const day = date.getDate();
@@ -408,38 +381,16 @@ export function formatMetricValue(
 }
 
 // ---------------------------------------------------------------------------
-// Points
-//
-// A structured list of points held in one text column, one per line as
-// "- point". Used by the weekly priority, which is always a list. Daily notes
-// are free text and use parseNoteBlocks below instead.
-
-const NOTE_BULLET_PREFIX = /^[-*\u2022\u00b7]+\s*/;
-
-export function parseNotePoints(note: string | null | undefined): string[] {
-  return (note ?? "")
-    .split(/\r?\n/)
-    .map((line) => line.trim().replace(NOTE_BULLET_PREFIX, "").trim())
-    .filter((line) => line.length > 0);
-}
-
-export function serializeNotePoints(points: string[]): string {
-  return points
-    .map((point) => point.trim())
-    .filter((point) => point.length > 0)
-    .map((point) => `- ${point}`)
-    .join("\n");
-}
-
-// ---------------------------------------------------------------------------
 // Note rendering
 //
 // A daily note is free text - write a paragraph if that is what the day was.
 // A line that opens with a dash is rendered as a bullet instead, so one note
 // can hold both. This is a display rule only: the note is stored exactly as it
-// was typed, which is why old notes written with hand-typed "---" prefixes,
-// and notes saved by the points editor as "- one per line", both read back
-// correctly with no migration.
+// was typed, which is why old notes written with hand-typed "---" prefixes and
+// notes stored as "- one per line" both read back correctly with no migration.
+
+// A leading bullet marker typed by hand: -, *, or a bullet glyph.
+const NOTE_BULLET_PREFIX = /^[-*•·]+\s*/;
 
 export type NoteBlock = { kind: "point" | "text"; text: string };
 

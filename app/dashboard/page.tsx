@@ -11,13 +11,9 @@ import {
   buildCurrentWeek,
   buildMonthGrid,
   buildYearMonthBlocks,
-  daysLeftInWeek,
-  formatWeekRange,
   getRecentEntries,
   getStreakStats,
-  shiftDateKey,
   toDateKey,
-  weekStartKey,
 } from "@/components/dashboard/dashboard-helpers";
 import type {
   DailyEntry,
@@ -25,7 +21,6 @@ import type {
   MetricDefinition,
   MetricValue,
   ViewMode,
-  WeeklyPriority,
 } from "@/components/dashboard/dashboard-types";
 import { HeatmapLegend } from "@/components/dashboard/HeatmapLegend";
 import { LogPanel, type LogEntryPayload } from "@/components/dashboard/LogPanel";
@@ -41,7 +36,6 @@ import { SettingsModal } from "@/components/dashboard/SettingsModal";
 import { StreakBadge } from "@/components/dashboard/StreakBadge";
 import { TimeViewToggle } from "@/components/dashboard/TimeViewToggle";
 import { TrendsCard } from "@/components/dashboard/TrendsCard";
-import { WeeklyPriorityCard } from "@/components/dashboard/WeeklyPriorityCard";
 import { WhatsNewList } from "@/components/changelog/WhatsNewList";
 import { LATEST_CHANGELOG_ID } from "@/components/changelog/changelog-data";
 
@@ -74,14 +68,11 @@ export default function DashboardPage() {
   const [metricDefs, setMetricDefs] = useState<MetricDefinition[]>([]);
   const [metricValues, setMetricValues] = useState<MetricValue[]>([]);
   const [isMetricsOpen, setIsMetricsOpen] = useState(false);
-  const [weeklyPriorities, setWeeklyPriorities] = useState<WeeklyPriority[]>([]);
   const [selectedDate, setSelectedDate] = useState(toDateKey());
   const [score, setScore] = useState<number>(7);
 
   const [isLoadingEntries, setIsLoadingEntries] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [isSavingPriority, setIsSavingPriority] = useState(false);
-  const [isSavingRecap, setIsSavingRecap] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -151,17 +142,6 @@ export default function DashboardPage() {
 
     setIsLoadingEntries(false);
   }, [selectedDate]);
-
-  const loadWeeklyPriorities = useCallback(async (userId: string) => {
-    const { data } = await supabase
-      .from("weekly_priorities")
-      .select("id, user_id, week_start, priority, recap, created_at, updated_at")
-      .eq("user_id", userId)
-      .order("week_start", { ascending: false })
-      .limit(200);
-
-    setWeeklyPriorities((data ?? []) as WeeklyPriority[]);
-  }, []);
 
   const loadMetricDefinitions = useCallback(async (userId: string) => {
     const { data } = await supabase
@@ -269,7 +249,6 @@ export default function DashboardPage() {
       setUser(data.session.user);
       await loadProfile(data.session.user.id, data.session.user.email ?? "");
       await loadEntries(data.session.user.id);
-      await loadWeeklyPriorities(data.session.user.id);
       await loadMetricDefinitions(data.session.user.id);
       await loadMetricValues(data.session.user.id);
       setIsCheckingSession(false);
@@ -301,7 +280,6 @@ export default function DashboardPage() {
       setUser(session.user);
       loadProfile(session.user.id, session.user.email ?? "");
       loadEntries(session.user.id);
-      loadWeeklyPriorities(session.user.id);
       loadMetricDefinitions(session.user.id);
       loadMetricValues(session.user.id);
       loadInboxComments(session.user.id);
@@ -311,7 +289,7 @@ export default function DashboardPage() {
       isMounted = false;
       subscription.unsubscribe();
     };
-  }, [loadEntries, loadWeeklyPriorities, loadProfile, loadMetricDefinitions, loadMetricValues, loadInboxComments, router]);
+  }, [loadEntries, loadProfile, loadMetricDefinitions, loadMetricValues, loadInboxComments, router]);
 
   const email = user?.email ?? "";
   const username = useMemo(() => profileUsername || getEmailPrefix(email), [email, profileUsername]);
@@ -354,24 +332,6 @@ export default function DashboardPage() {
   );
   const weekCells = useMemo(() => buildCurrentWeek(today, entries), [today, entries]);
   const streak = useMemo(() => getStreakStats(entries, today), [entries, today]);
-
-  const priorityByWeek = useMemo(
-    () => new Map(weeklyPriorities.map((item) => [item.week_start, item.priority])),
-    [weeklyPriorities]
-  );
-  const currentWeekKey = useMemo(() => weekStartKey(todayKey), [todayKey]);
-  const currentWeekPriority = priorityByWeek.get(currentWeekKey) ?? null;
-  const activeModalWeekPriority = activeModalEntry
-    ? priorityByWeek.get(weekStartKey(activeModalEntry.entry_date)) ?? null
-    : null;
-  // Last week, for the carry-over offer and the recap prompt.
-  const previousWeekKey = shiftDateKey(currentWeekKey, -7);
-  const previousWeek = weeklyPriorities.find((item) => item.week_start === previousWeekKey) ?? null;
-  const previousWeekPriority = previousWeek?.priority ?? null;
-  const previousWeekRecap = previousWeek?.recap ?? null;
-  const previousWeekRangeLabel = formatWeekRange(previousWeekKey);
-  const currentWeekRangeLabel = formatWeekRange(currentWeekKey);
-  const daysLeftThisWeek = daysLeftInWeek(todayKey);
 
   async function handleLogout() {
     await supabase.auth.signOut();
@@ -464,76 +424,6 @@ export default function DashboardPage() {
     await loadEntries(user.id);
     await loadMetricValues(user.id);
     setIsSaving(false);
-  }
-
-  async function handleSaveWeeklyPriority(text: string) {
-    if (!user) {
-      setError("Please log in again.");
-      return;
-    }
-
-    const cleanPriority = text.trim();
-    if (!cleanPriority) {
-      return;
-    }
-
-    setIsSavingPriority(true);
-    setError(null);
-
-    const { error: upsertError } = await supabase.from("weekly_priorities").upsert(
-      {
-        user_id: user.id,
-        week_start: currentWeekKey,
-        priority: cleanPriority,
-      },
-      {
-        onConflict: "user_id,week_start",
-      }
-    );
-
-    if (upsertError) {
-      setError(
-        "Could not save this week's priority. Confirm supabase/day5_weekly_priorities.sql has been run."
-      );
-      setIsSavingPriority(false);
-      return;
-    }
-
-    await loadWeeklyPriorities(user.id);
-    setIsSavingPriority(false);
-  }
-
-  // The recap belongs to the week that just ended, so it updates last week's
-  // row - which exists, because the prompt only shows when that week had a
-  // priority to recap against.
-  async function handleSaveWeekRecap(text: string) {
-    if (!user) {
-      setError("Please log in again.");
-      return;
-    }
-
-    const cleanRecap = text.trim();
-    if (!cleanRecap) {
-      return;
-    }
-
-    setIsSavingRecap(true);
-    setError(null);
-
-    const { error: recapError } = await supabase
-      .from("weekly_priorities")
-      .update({ recap: cleanRecap })
-      .eq("user_id", user.id)
-      .eq("week_start", previousWeekKey);
-
-    if (recapError) {
-      setError("Could not save last week's recap. Confirm supabase/day9_priority_points.sql has been run.");
-      setIsSavingRecap(false);
-      return;
-    }
-
-    await loadWeeklyPriorities(user.id);
-    setIsSavingRecap(false);
   }
 
   function openDayDetailByDate(dateKey: string) {
@@ -679,20 +569,6 @@ export default function DashboardPage() {
             ) : null}
           </section>
 
-          <WeeklyPriorityCard
-            weekRangeLabel={currentWeekRangeLabel}
-            daysLeft={daysLeftThisWeek}
-            priority={currentWeekPriority}
-            weekCells={weekCells}
-            previousPriority={previousWeekPriority}
-            previousRecap={previousWeekRecap}
-            previousWeekRangeLabel={previousWeekRangeLabel}
-            isSaving={isSavingPriority}
-            isSavingRecap={isSavingRecap}
-            onSave={handleSaveWeeklyPriority}
-            onSaveRecap={handleSaveWeekRecap}
-          />
-
           <section className="mt-6 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-6 dark:border-zinc-800 dark:bg-zinc-900">
             <div className="flex items-center justify-between gap-4">
               <TimeViewToggle mode={viewMode} onChange={setViewMode} />
@@ -727,7 +603,7 @@ export default function DashboardPage() {
             <HeatmapLegend />
           </section>
 
-          <TrendsCard entries={entries} metricDefs={metricDefs} metricValues={metricValues} today={today} />
+          <TrendsCard entries={entries} metricDefs={metricDefs} metricValues={metricValues} today={today} onOpenDay={openDayDetailByDate} />
 
           <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
             <LogPanel
@@ -818,7 +694,6 @@ export default function DashboardPage() {
         onNext={handleModalNext}
         hasPrev={hasPrevModalEntry}
         hasNext={hasNextModalEntry}
-        weekPriority={activeModalWeekPriority}
         metricDefs={metricDefs}
         metricValues={metricValues}
       />

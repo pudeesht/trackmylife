@@ -6,16 +6,10 @@ import {
   buildCurrentWeek,
   getCellTooltip,
   getScoreColor,
-  weekStartKey,
-  shiftDateKey,
-  formatWeekRange,
-  daysLeftInWeek,
   bedtimeToLatenessMinutes,
   latenessToClockLabel,
   formatBedtime,
   formatMinutesShort,
-  parseNotePoints,
-  serializeNotePoints,
   parseNoteBlocks,
   formatNoteInline,
 } from "./dashboard-helpers";
@@ -205,49 +199,6 @@ describe("bedtime + minute formatting", () => {
   });
 });
 
-describe("weekStartKey", () => {
-  it("returns the Sunday date key for any day in the week", () => {
-    // 2026-03-06 is a Friday; that week's Sunday is 2026-03-01.
-    expect(weekStartKey("2026-03-06")).toBe("2026-03-01");
-    // A Sunday maps to itself.
-    expect(weekStartKey("2026-03-01")).toBe("2026-03-01");
-    // Saturday is the last day of the same week.
-    expect(weekStartKey("2026-03-07")).toBe("2026-03-01");
-    // Crossing a month boundary stays correct.
-    expect(weekStartKey("2026-03-02")).toBe("2026-03-01");
-  });
-});
-
-describe("weekly priority week window", () => {
-  it("moves date keys across month boundaries", () => {
-    expect(shiftDateKey("2026-03-01", -7)).toBe("2026-02-22");
-    expect(shiftDateKey("2026-02-22", 7)).toBe("2026-03-01");
-  });
-
-  it("labels the Sunday-to-Saturday range of a week", () => {
-    // 2026-03-01 is a Sunday; the week runs through Saturday 2026-03-07.
-    expect(formatWeekRange("2026-03-01")).toBe("1 Mar – 7 Mar");
-  });
-
-  it("reads a priority written before points existed as a single point", () => {
-    // Every row already in weekly_priorities is one unprefixed line, which is
-    // why storing points in the same column needs no migration.
-    expect(parseNotePoints("Finish the auth flow")).toEqual(["Finish the auth flow"]);
-  });
-
-  it("round-trips up to three priority points", () => {
-    const points = ["ship the recap", "sleep before 1am", "run 20k"];
-    expect(parseNotePoints(serializeNotePoints(points))).toEqual(points);
-  });
-
-  it("counts the days left in the week, including today", () => {
-    // Sunday starts a fresh week, Saturday is its last day.
-    expect(daysLeftInWeek("2026-03-01")).toBe(7);
-    expect(daysLeftInWeek("2026-03-06")).toBe(2);
-    expect(daysLeftInWeek("2026-03-07")).toBe(1);
-  });
-});
-
 describe("note blocks", () => {
   it("renders a dash-prefixed line as a point and everything else as text", () => {
     expect(parseNoteBlocks("rough morning\n-- shipped the feed\n-- ran 5k")).toEqual([
@@ -281,38 +232,7 @@ describe("note blocks", () => {
   });
 });
 
-describe("note points", () => {
-  it("splits a stored note into one point per line", () => {
-    expect(parseNotePoints("- ran 5k\n- shipped the explore feed")).toEqual([
-      "ran 5k",
-      "shipped the explore feed",
-    ]);
-  });
-
-  it("reads free-form notes written before points existed", () => {
-    expect(parseNotePoints("---asjlnk\n\n  sdijgkdkg  \n* bullet")).toEqual([
-      "asjlnk",
-      "sdijgkdkg",
-      "bullet",
-    ]);
-  });
-
-  it("treats an empty note as no points", () => {
-    expect(parseNotePoints(null)).toEqual([]);
-    expect(parseNotePoints("   \n  ")).toEqual([]);
-  });
-
-  it("round-trips through serialization", () => {
-    const points = ["ran 5k", "slept badly"];
-    expect(serializeNotePoints(points)).toBe("- ran 5k\n- slept badly");
-    expect(parseNotePoints(serializeNotePoints(points))).toEqual(points);
-  });
-
-  it("drops blank rows when serializing", () => {
-    expect(serializeNotePoints(["", "  ", "only one"])).toBe("- only one");
-    expect(serializeNotePoints([""])).toBe("");
-  });
-
+describe("note inline preview", () => {
   it("previews a note on one line and clips to the limit", () => {
     expect(formatNoteInline("- ran 5k\n- slept badly")).toBe("ran 5k · slept badly");
     expect(formatNoteInline("a plain paragraph")).toBe("a plain paragraph");

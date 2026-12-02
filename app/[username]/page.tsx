@@ -268,7 +268,7 @@ export default function PublicProfilePage({ params }: ProfilePageProps) {
           <HeatmapLegend />
         </section>
 
-        <TrendsCard entries={entries} metricDefs={metricDefs} metricValues={metricValues} today={today} />
+        <TrendsCard entries={entries} metricDefs={metricDefs} metricValues={metricValues} today={today} onOpenDay={openDayDetailByDate} />
 
         <hr className="mt-8 border-zinc-200 dark:border-zinc-800" />
 

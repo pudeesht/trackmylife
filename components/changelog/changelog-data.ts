@@ -18,6 +18,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: 10,
+    date: "2026-12-03",
+    tag: "improved",
+    title: "Jump from a trend to the day",
+    description:
+      "Click any point on a trend chart to open that day. Day details now close when you click outside them (or press Esc). The weekly priority section has been retired to keep the dashboard focused.",
+  },
+  {
     id: 9,
     date: "2026-10-17",
     tag: "new",

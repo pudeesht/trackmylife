@@ -18,6 +18,8 @@ type TrendsCardProps = {
   metricDefs?: MetricDefinition[];
   metricValues?: MetricValue[];
   today: Date;
+  // Called with a date key when a chart point is clicked.
+  onOpenDay?: (dateKey: string) => void;
 };
 
 const RANGES = [30, 90] as const;
@@ -33,7 +35,7 @@ function windowStart(today: Date, days: number): string {
   return toDateKey(start);
 }
 
-export function TrendsCard({ entries, metricDefs = [], metricValues = [], today }: TrendsCardProps) {
+export function TrendsCard({ entries, metricDefs = [], metricValues = [], today, onOpenDay }: TrendsCardProps) {
   const [range, setRange] = useState<Range>(30);
 
   const endKey = toDateKey(today);
@@ -119,6 +121,7 @@ export function TrendsCard({ entries, metricDefs = [], metricValues = [], today 
             windowEndKey={endKey}
             formatValue={latenessToClockLabel}
             yTickLabel={latenessToClockLabel}
+            onPointClick={onOpenDay}
           />
           <MetricTrendChart
             title="Instagram"
@@ -128,6 +131,7 @@ export function TrendsCard({ entries, metricDefs = [], metricValues = [], today 
             windowEndKey={endKey}
             formatValue={formatMinutesShort}
             yTickLabel={formatMinutesShort}
+            onPointClick={onOpenDay}
           />
           {customSeries.map(({ metric, points }, index) => {
             const format = (value: number) => formatMetricValue(metric.kind, value, metric.unit);
@@ -141,6 +145,7 @@ export function TrendsCard({ entries, metricDefs = [], metricValues = [], today 
                 windowEndKey={endKey}
                 formatValue={format}
                 yTickLabel={format}
+                onPointClick={onOpenDay}
               />
             );
           })}

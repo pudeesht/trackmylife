@@ -13,6 +13,7 @@ type MetricTrendChartProps = {
   windowEndKey: string;
   formatValue: (value: number) => string; // tooltip + latest value
   yTickLabel: (value: number) => string; // axis tick label
+  onPointClick?: (dateKey: string) => void; // e.g. open that day's detail
 };
 
 const DAY_MS = 86_400_000;
@@ -53,6 +54,7 @@ export function MetricTrendChart({
   windowEndKey,
   formatValue,
   yTickLabel,
+  onPointClick,
 }: MetricTrendChartProps) {
   const { ref, width } = useContainerWidth();
   const [hovered, setHovered] = useState<number | null>(null);
@@ -128,7 +130,7 @@ export function MetricTrendChart({
               <circle key={p.dateKey} cx={x(p.dateKey)} cy={y(p.value)} r={hovered === i ? 4.5 : 3} fill={color} />
             ))}
 
-            {/* larger invisible hit targets for hover */}
+            {/* larger invisible hit targets for hover and click */}
             {points.map((p, i) => (
               <circle
                 key={`hit-${p.dateKey}`}
@@ -136,6 +138,8 @@ export function MetricTrendChart({
                 cy={y(p.value)}
                 r={10}
                 fill="transparent"
+                className={onPointClick ? "cursor-pointer" : undefined}
+                onClick={onPointClick ? () => onPointClick(p.dateKey) : undefined}
                 onMouseEnter={() => setHovered(i)}
                 onMouseLeave={() => setHovered((cur) => (cur === i ? null : cur))}
               />
