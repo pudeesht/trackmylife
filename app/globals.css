@@ -27,3 +27,130 @@ body {
   color: var(--foreground);
   font-family: var(--font-geist-sans), sans-serif;
 }
+
+/* ---- Year in Rewind ---- */
+
+/* Each slide's pieces rise in one after another. */
+@keyframes rewind-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rewind-slide > * {
+  animation: rewind-in 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.rewind-slide > :nth-child(2) { animation-delay: 70ms; }
+.rewind-slide > :nth-child(3) { animation-delay: 140ms; }
+.rewind-slide > :nth-child(4) { animation-delay: 210ms; }
+.rewind-slide > :nth-child(5) { animation-delay: 280ms; }
+.rewind-slide > :nth-child(6) { animation-delay: 350ms; }
+.rewind-slide > :nth-child(n + 7) { animation-delay: 420ms; }
+
+@keyframes rewind-grow {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.rewind-grow {
+  transform-origin: bottom;
+  animation: rewind-grow 800ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes rewind-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.rewind-pop {
+  animation: rewind-pop 450ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes rewind-bounce {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) rotate(-15deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.15) rotate(6deg);
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+
+.rewind-slide > .rewind-bounce {
+  animation: rewind-bounce 700ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes rewind-ring {
+  from {
+    stroke-dashoffset: var(--ring-from);
+  }
+}
+
+.rewind-ring {
+  animation: rewind-ring 1100ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes rewind-float {
+  from {
+    transform: translateY(0) rotate(0deg);
+  }
+  to {
+    transform: translateY(-820px) rotate(220deg);
+  }
+}
+
+.rewind-float {
+  animation: rewind-float linear infinite;
+}
+
+@keyframes rewind-blob {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(40px, 30px) scale(1.15);
+  }
+}
+
+.rewind-blob {
+  animation: rewind-blob 12s ease-in-out infinite;
+}
+
+.rewind-gradient-text {
+  background: linear-gradient(90deg, #34d399, #38bdf8, #a78bfa, #f472b6);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rewind-slide > *,
+  .rewind-grow,
+  .rewind-pop,
+  .rewind-slide > .rewind-bounce,
+  .rewind-ring,
+  .rewind-float,
+  .rewind-blob {
+    animation: none;
+  }
+}

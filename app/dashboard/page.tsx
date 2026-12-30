@@ -38,6 +38,8 @@ import { TimeViewToggle } from "@/components/dashboard/TimeViewToggle";
 import { TrendsCard } from "@/components/dashboard/TrendsCard";
 import { WhatsNewList } from "@/components/changelog/WhatsNewList";
 import { LATEST_CHANGELOG_ID } from "@/components/changelog/changelog-data";
+import { YearRewind } from "@/components/rewind/YearRewind";
+import { buildRewind, getRewindYear } from "@/components/rewind/rewind-helpers";
 
 function getEmailPrefix(email: string): string {
   const [prefix] = email.split("@");
@@ -85,6 +87,12 @@ export default function DashboardPage() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isWhatsNewOpen, setIsWhatsNewOpen] = useState(false);
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
+  const [isRewindOpen, setIsRewindOpen] = useState(false);
+  // The rewind opens on every login until the user turns that off for the
+  // year. Stored as the year they turned it off, so next December it's back.
+  const [rewindHiddenYear, setRewindHiddenYear] = useState<string | null>(() =>
+    typeof window === "undefined" ? null : window.localStorage.getItem("rewindHiddenYear")
+  );
   const [inboxComments, setInboxComments] = useState<InboxComment[]>([]);
   const [commentsSeenAt, setCommentsSeenAt] = useState<string | null>(null);
   // What the list highlights while open; frozen at open time so marking read
@@ -127,7 +135,7 @@ export default function DashboardPage() {
         "Could not load entries yet. Run the SQL setup in supabase/day3_daily_entries.sql, then refresh."
       );
       setIsLoadingEntries(false);
-      return;
+      return [];
     }
 
     const nextEntries = (data ?? []) as DailyEntry[];
@@ -141,6 +149,7 @@ export default function DashboardPage() {
     }
 
     setIsLoadingEntries(false);
+    return nextEntries;
   }, [selectedDate]);
 
   const loadMetricDefinitions = useCallback(async (userId: string) => {
@@ -248,7 +257,7 @@ export default function DashboardPage() {
 
       setUser(data.session.user);
       await loadProfile(data.session.user.id, data.session.user.email ?? "");
-      await loadEntries(data.session.user.id);
+      const loadedEntries = await loadEntries(data.session.user.id);
       await loadMetricDefinitions(data.session.user.id);
       await loadMetricValues(data.session.user.id);
       setIsCheckingSession(false);
@@ -263,6 +272,23 @@ export default function DashboardPage() {
         setIsWhatsNewOpen(true);
         window.localStorage.setItem("changelogSeenId", String(LATEST_CHANGELOG_ID));
         setSeenChangelogId(LATEST_CHANGELOG_ID);
+      }
+
+      // The Year in Rewind opens by itself on every login - once per browser
+      // session, so a refresh doesn't replay it - unless the user chose "Don't
+      // show on login" for this year. Checked only here, at load, so saving a
+      // 7th entry mid-session doesn't pop it up. It sits above What's new, so
+      // if both open, the release notes are waiting once the rewind is closed.
+      const now = new Date();
+      const rewindYear = getRewindYear(now);
+      if (
+        rewindYear &&
+        window.localStorage.getItem("rewindHiddenYear") !== String(rewindYear) &&
+        !window.sessionStorage.getItem("rewindShownThisSession") &&
+        buildRewind(loadedEntries, rewindYear, now)
+      ) {
+        window.sessionStorage.setItem("rewindShownThisSession", "1");
+        setIsRewindOpen(true);
       }
     }
 
@@ -333,7 +359,16 @@ export default function DashboardPage() {
   const weekCells = useMemo(() => buildCurrentWeek(today, entries), [today, entries]);
   const streak = useMemo(() => getStreakStats(entries, today), [entries, today]);
 
+  // Year in Rewind: only in December/January, and only with enough logged days.
+  const rewindYear = getRewindYear(today);
+  const rewind = useMemo(
+    () => (rewindYear ? buildRewind(entries, rewindYear, today, metricDefs, metricValues) : null),
+    [entries, rewindYear, today, metricDefs, metricValues]
+  );
+
   async function handleLogout() {
+    // So the rewind greets them again on their next login in this tab.
+    window.sessionStorage.removeItem("rewindShownThisSession");
     await supabase.auth.signOut();
     router.replace("/auth");
     router.refresh();
@@ -488,7 +523,20 @@ export default function DashboardPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <ProfileHeader username={username} isPublic={profileIsPublic} onLogout={handleLogout} />
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {rewind ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveUtilityPanel("none");
+                      setIsRewindOpen(true);
+                    }}
+                    className="rounded-lg bg-linear-to-r from-emerald-500 to-sky-500 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-white shadow-sm transition hover:brightness-110"
+                  >
+                    {rewind.year} Rewind
+                  </button>
+                ) : null}
+
                 <button
                   type="button"
                   onClick={() => {
@@ -686,6 +734,23 @@ export default function DashboardPage() {
           />
         ) : null}
       </SettingsModal>
+
+      {isRewindOpen && rewind ? (
+        <YearRewind
+          data={rewind}
+          username={username}
+          entries={entries}
+          today={today}
+          showOnLogin={rewindHiddenYear !== String(rewind.year)}
+          onShowOnLoginChange={(show) => {
+            const next = show ? null : String(rewind.year);
+            if (next) window.localStorage.setItem("rewindHiddenYear", next);
+            else window.localStorage.removeItem("rewindHiddenYear");
+            setRewindHiddenYear(next);
+          }}
+          onClose={() => setIsRewindOpen(false)}
+        />
+      ) : null}
 
       <DayDetailModal
         entry={activeModalEntry}

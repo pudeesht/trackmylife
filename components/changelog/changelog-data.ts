@@ -18,6 +18,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: 11,
+    date: "2026-12-29",
+    tag: "new",
+    title: "Your 2026 Rewind",
+    description:
+      "A look back at your year: days logged, your longest streak, your best month and best day, your best day of the week, and how the habits you tracked added up - ending with a card of your year you can share or download (your notes are never on it). It plays when you log in through the end of January (turn that off from inside it), and the Rewind button at the top of your dashboard replays it anytime. It is built from your own entries and only you can see it.",
+  },
+  {
     id: 10,
     date: "2026-12-03",
     tag: "improved",
