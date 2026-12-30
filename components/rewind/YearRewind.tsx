@@ -634,7 +634,7 @@ export function YearRewind({
     // `dark` so shared components (notes, heatmap) use their dark styles on
     // this always-dark card, whatever theme the dashboard is in.
     <div
-      className="dark fixed inset-0 z-60 flex items-center justify-center bg-black/85 p-3 backdrop-blur-md sm:p-6"
+      className="dark fixed inset-0 z-60 flex items-center justify-center bg-black/35 p-3 backdrop-blur-lg sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label={`Your ${data.year} rewind`}
