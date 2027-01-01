@@ -26,6 +26,14 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Every day in a profile's list now has a comment button that shows how many comments it has and opens them right there. The heatmap also shows your last 365 days instead of starting over in January.",
   },
   {
+    id: 12,
+    date: "2027-01-02",
+    tag: "new",
+    title: "Friends",
+    description:
+      "Add people by username from the new Friends button, and choose who can read your entries in Settings: everyone, just your friends, or only you. Friends can read and comment on your days when you share with them. If your profile was private, it is now set to Only me, so nobody can read it unless you change that.",
+  },
+  {
     id: 11,
     date: "2026-12-29",
     tag: "new",

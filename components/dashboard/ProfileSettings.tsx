@@ -1,14 +1,22 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { visibilityToFlags } from "@/components/dashboard/dashboard-helpers";
+import type { Visibility } from "@/components/dashboard/dashboard-types";
 import { supabase } from "@/lib/supabase/client";
+
+const VISIBILITY_OPTIONS: { value: Visibility; label: string; description: string }[] = [
+  { value: "public", label: "Public", description: "Anyone can read your entries" },
+  { value: "friends", label: "Friends", description: "Only friends you've accepted" },
+  { value: "private", label: "Only me", description: "Nobody else, including friends" },
+];
 
 type ProfileSettingsProps = {
   userId: string;
   initialUsername: string;
-  initialIsPublic: boolean;
+  initialVisibility: Visibility;
   compact?: boolean;
-  onUpdated: (next: { username: string; isPublic: boolean }) => void;
+  onUpdated: (next: { username: string; visibility: Visibility }) => void;
 };
 
 const USERNAME_PATTERN = /^[a-z0-9_]{3,30}$/;
@@ -16,12 +24,12 @@ const USERNAME_PATTERN = /^[a-z0-9_]{3,30}$/;
 export function ProfileSettings({
   userId,
   initialUsername,
-  initialIsPublic,
+  initialVisibility,
   compact = false,
   onUpdated,
 }: ProfileSettingsProps) {
   const [username, setUsername] = useState(initialUsername);
-  const [isPublic, setIsPublic] = useState(initialIsPublic);
+  const [visibility, setVisibility] = useState(initialVisibility);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -31,8 +39,8 @@ export function ProfileSettings({
   }, [initialUsername]);
 
   useEffect(() => {
-    setIsPublic(initialIsPublic);
-  }, [initialIsPublic]);
+    setVisibility(initialVisibility);
+  }, [initialVisibility]);
 
   const usernameHint = useMemo(() => {
     if (!username.trim()) {
@@ -63,7 +71,7 @@ export function ProfileSettings({
       {
         user_id: userId,
         username: normalized,
-        is_public: isPublic,
+        ...visibilityToFlags(visibility),
       },
       { onConflict: "user_id" }
     );
@@ -79,7 +87,7 @@ export function ProfileSettings({
     }
 
     setFeedback("Profile settings saved");
-    onUpdated({ username: normalized, isPublic });
+    onUpdated({ username: normalized, visibility });
     setIsSaving(false);
   }
 
@@ -88,7 +96,7 @@ export function ProfileSettings({
       {compact ? null : (
         <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">Profile settings</p>
       )}
-      <form onSubmit={handleSubmit} className={`grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end ${compact ? "" : "mt-3"}`}>
+      <form onSubmit={handleSubmit} className={`grid gap-4 ${compact ? "" : "mt-3"}`}>
         <label className="block">
           <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Username</span>
           <input
@@ -107,19 +115,32 @@ export function ProfileSettings({
           <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">{usernameHint}</p>
         </label>
 
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 px-3 py-2 sm:justify-end dark:border-zinc-700">
-          <label className="inline-flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
-            <input
-              type="checkbox"
-              checked={isPublic}
-              onChange={(event) => {
-                setIsPublic(event.target.checked);
-                if (feedback) setFeedback(null);
-              }}
-              className="h-4 w-4 rounded border-zinc-300 text-emerald-600 focus:ring-emerald-500 dark:border-zinc-600 dark:bg-zinc-800"
-            />
-            Public profile
-          </label>
+        <fieldset>
+          <legend className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Who can read your entries</legend>
+          <div className="mt-1 divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-700 dark:border-zinc-700">
+            {VISIBILITY_OPTIONS.map((option) => (
+              <label key={option.value} className="flex cursor-pointer items-center gap-3 px-3 py-2">
+                <input
+                  type="radio"
+                  name="visibility"
+                  value={option.value}
+                  checked={visibility === option.value}
+                  onChange={() => {
+                    setVisibility(option.value);
+                    if (feedback) setFeedback(null);
+                  }}
+                  className="h-4 w-4 accent-emerald-600"
+                />
+                <span>
+                  <span className="block text-sm font-medium text-zinc-900 dark:text-zinc-100">{option.label}</span>
+                  <span className="block text-xs text-zinc-500 dark:text-zinc-400">{option.description}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <div className="flex justify-end">
           <button
             type="submit"
             disabled={isSaving}

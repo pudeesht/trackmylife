@@ -113,10 +113,10 @@ export function EntryComments({ entryId, entryOwnerId, onCountChange }: EntryCom
 
     if (insertError) {
       // RLS rejections surface as 42501; the only one a normal user can hit is the throttle
-      // or a Daymap that went private while the modal was open.
+      // or a Daymap that stopped being shared with them while the modal was open.
       setError(
         insertError.code === "42501"
-          ? "Could not post. You may be commenting too fast, or this Daymap is no longer public."
+          ? "Could not post. You may be commenting too fast, or this Daymap is no longer shared with you."
           : "Could not post your comment. Please try again."
       );
     } else {

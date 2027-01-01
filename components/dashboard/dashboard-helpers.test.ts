@@ -14,6 +14,8 @@ import {
   parseNoteBlocks,
   formatNoteInline,
   formatCommentLabel,
+  toVisibility,
+  visibilityToFlags,
 } from "./dashboard-helpers";
 import type { DailyEntry, DayCell } from "./dashboard-types";
 
@@ -70,6 +72,19 @@ describe("computeStats", () => {
     expect(stats.averageRating).toBeCloseTo((8 + 6 + 9) / 3);
     expect(stats.bestStreak).toBe(2);
     expect(stats.greenDays).toBe(2);
+  });
+});
+
+describe("visibility", () => {
+  it("round-trips every level through the stored flags", () => {
+    for (const level of ["public", "friends", "private"] as const) {
+      expect(toVisibility(visibilityToFlags(level))).toBe(level);
+    }
+  });
+
+  it("never marks a friends-only or private Daymap as public", () => {
+    expect(visibilityToFlags("friends")).toEqual({ is_public: false, friends_can_view: true });
+    expect(visibilityToFlags("private")).toEqual({ is_public: false, friends_can_view: false });
   });
 });
 

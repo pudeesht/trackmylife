@@ -2,6 +2,7 @@
 
 import { use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { FriendButton } from "@/components/FriendButton";
 import { DayDetailModal } from "@/components/dashboard/DayDetailModal";
 import { HeatmapLegend } from "@/components/dashboard/HeatmapLegend";
 import { HeatmapYear } from "@/components/dashboard/HeatmapYear";
@@ -22,11 +23,13 @@ import type {
   MetricDefinition,
   MetricValue,
 } from "@/components/dashboard/dashboard-types";
+import { supabase } from "@/lib/supabase/client";
 
 type PublicProfileResponse = {
   exists: boolean;
   username: string;
   is_public: boolean;
+  can_view: boolean;
   recent?: DailyEntry[];
   entries?: DailyEntry[];
   // entry id -> number of comments; days without any are left out.
@@ -45,6 +48,7 @@ export default function PublicProfilePage({ params }: ProfilePageProps) {
   const [profile, setProfile] = useState<PublicProfileResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
+  const [reloadCount, setReloadCount] = useState(0);
 
   const [commentCounts, setCommentCounts] = useState<Record<number, number>>({});
   const [activeModalDate, setActiveModalDate] = useState<string | null>(null);
@@ -61,7 +65,12 @@ export default function PublicProfilePage({ params }: ProfilePageProps) {
       setHasError(false);
 
       try {
-        const response = await fetch(`/api/profile/${encodeURIComponent(routeUsername)}`);
+        // Says who is asking, so the server can let friends in.
+        const { data: auth } = await supabase.auth.getSession();
+        const token = auth.session?.access_token;
+        const response = await fetch(`/api/profile/${encodeURIComponent(routeUsername)}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        });
         if (response.status === 404) {
           if (!ignore) {
             setProfile(null);
@@ -97,7 +106,7 @@ export default function PublicProfilePage({ params }: ProfilePageProps) {
     return () => {
       ignore = true;
     };
-  }, [routeUsername]);
+  }, [routeUsername, reloadCount]);
 
   // Keeps every count on the page right after someone posts or deletes.
   const handleCommentCountChange = useCallback((entryId: number, count: number) => {
@@ -202,8 +211,11 @@ export default function PublicProfilePage({ params }: ProfilePageProps) {
   }
 
   const displayName = profile.username;
+  const friendButton = (
+    <FriendButton username={profile.username} onFriended={() => setReloadCount((count) => count + 1)} />
+  );
 
-  if (!profile.is_public) {
+  if (!profile.can_view) {
     return (
       <main className="mx-auto flex min-h-screen w-full max-w-7xl flex-col px-6 py-8">
         <header className="flex items-start justify-between gap-4">
@@ -217,12 +229,15 @@ export default function PublicProfilePage({ params }: ProfilePageProps) {
             </div>
           </div>
 
-          <Link
-            href="/dashboard"
-            className="rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-          >
-            ← Dashboard
-          </Link>
+          <div className="flex flex-wrap items-start justify-end gap-2">
+            {friendButton}
+            <Link
+              href="/dashboard"
+              className="rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              ← Dashboard
+            </Link>
+          </div>
         </header>
 
         <section className="mt-10">
@@ -242,11 +257,12 @@ export default function PublicProfilePage({ params }: ProfilePageProps) {
             </div>
             <div>
               <h1 className="text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">{displayName}</h1>
-              <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Daymap · {currentYear} · Public profile</p>
+              <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Daymap · {currentYear} · {profile.is_public ? "Public profile" : "Shared with friends"}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-start justify-end gap-2">
+            {friendButton}
             <Link
               href="/dashboard"
               className="rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"

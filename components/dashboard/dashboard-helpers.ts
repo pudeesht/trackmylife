@@ -1,6 +1,18 @@
-import type { DailyEntry, DashboardStats, DayCell, YearMonthBlock } from "@/components/dashboard/dashboard-types";
+import type { DailyEntry, DashboardStats, DayCell, Visibility, YearMonthBlock } from "@/components/dashboard/dashboard-types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+type VisibilityFlags = { is_public: boolean; friends_can_view: boolean };
+
+export function toVisibility(flags: VisibilityFlags): Visibility {
+  if (flags.is_public) return "public";
+  return flags.friends_can_view ? "friends" : "private";
+}
+
+// Public clears friends_can_view, so turning public off can't leave it half-shared.
+export function visibilityToFlags(visibility: Visibility): VisibilityFlags {
+  return { is_public: visibility === "public", friends_can_view: visibility === "friends" };
+}
 
 export function toDateKey(date = new Date()): string {
   const offsetMs = date.getTimezoneOffset() * 60_000;

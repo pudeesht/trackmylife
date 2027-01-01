@@ -1,3 +1,6 @@
+// Who can read a Daymap. Stored as two flags on profiles, see supabase/day12_friends.sql.
+export type Visibility = "public" | "friends" | "private";
+
 export type DailyEntry = {
   id: number;
   user_id: string;

@@ -13,7 +13,7 @@ export function CommentsInbox({ comments, seenAt, onOpen }: CommentsInboxProps) 
   if (!comments.length) {
     return (
       <p className="text-sm text-zinc-500 dark:text-zinc-400">
-        No comments on your days yet. People can comment once your Daymap is public.
+        No comments on your days yet. People can comment once your Daymap is public or shared with friends.
       </p>
     );
   }

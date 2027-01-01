@@ -1,6 +1,14 @@
+import type { Visibility } from "@/components/dashboard/dashboard-types";
+
+const VISIBILITY_LABELS: Record<Visibility, string> = {
+  public: "Public",
+  friends: "Friends",
+  private: "Only me",
+};
+
 type ProfileHeaderProps = {
   username: string;
-  isPublic: boolean;
+  visibility: Visibility;
   onLogout: () => Promise<void>;
 };
 
@@ -12,7 +20,7 @@ function getInitials(username: string): string {
   return username.slice(0, 2).toUpperCase();
 }
 
-export function ProfileHeader({ username, isPublic, onLogout }: ProfileHeaderProps) {
+export function ProfileHeader({ username, visibility, onLogout }: ProfileHeaderProps) {
   return (
     <div className="flex items-center gap-3">
       <div className="flex h-9 w-9 items-center justify-center rounded-full bg-linear-to-br from-emerald-500 to-zinc-900 text-xs font-semibold text-white">
@@ -21,12 +29,12 @@ export function ProfileHeader({ username, isPublic, onLogout }: ProfileHeaderPro
       <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{username}</p>
       <span
         className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-          isPublic
+          visibility !== "private"
             ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
             : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
         }`}
       >
-        {isPublic ? "Public" : "Private"}
+        {VISIBILITY_LABELS[visibility]}
       </span>
 
       <button

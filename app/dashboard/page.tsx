@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase/client";
+import { listFriendships, type Friendship } from "@/lib/friends";
 import { CommentsInbox, type InboxComment } from "@/components/dashboard/CommentsInbox";
 import { DayDetailModal } from "@/components/dashboard/DayDetailModal";
 import {
@@ -14,6 +15,8 @@ import {
   getRecentEntries,
   getStreakStats,
   toDateKey,
+  toVisibility,
+  visibilityToFlags,
 } from "@/components/dashboard/dashboard-helpers";
 import type {
   DailyEntry,
@@ -21,7 +24,9 @@ import type {
   MetricDefinition,
   MetricValue,
   ViewMode,
+  Visibility,
 } from "@/components/dashboard/dashboard-types";
+import { FriendsPanel } from "@/components/dashboard/FriendsPanel";
 import { HeatmapLegend } from "@/components/dashboard/HeatmapLegend";
 import { LogPanel, type LogEntryPayload } from "@/components/dashboard/LogPanel";
 import { MetricsManager } from "@/components/dashboard/MetricsManager";
@@ -57,6 +62,7 @@ function toUsernameCandidate(email: string): string {
 type ProfileRow = {
   username: string;
   is_public: boolean;
+  friends_can_view: boolean;
 };
 
 type UtilityPanel = "none" | "search";
@@ -85,11 +91,13 @@ export default function DashboardPage() {
   });
   const [activeModalDate, setActiveModalDate] = useState<string | null>(null);
   const [profileUsername, setProfileUsername] = useState<string>("user");
-  const [profileIsPublic, setProfileIsPublic] = useState<boolean>(false);
+  const [visibility, setVisibility] = useState<Visibility>("private");
   const [activeUtilityPanel, setActiveUtilityPanel] = useState<UtilityPanel>("none");
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isWhatsNewOpen, setIsWhatsNewOpen] = useState(false);
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
+  const [isFriendsOpen, setIsFriendsOpen] = useState(false);
+  const [friendships, setFriendships] = useState<Friendship[] | null>([]);
   const [isRewindOpen, setIsRewindOpen] = useState(false);
   // The rewind opens on every login until the user turns that off for the
   // year. Stored as the year they turned it off, so next December it's back.
@@ -224,22 +232,45 @@ export default function DashboardPage() {
     }
   }
 
+  const loadFriendships = useCallback(async () => {
+    setFriendships(await listFriendships());
+  }, []);
+
+  const incomingRequestCount = friendships?.filter((item) => item.relation === "incoming").length ?? 0;
+
+  function openFriends() {
+    setActiveUtilityPanel("none");
+    setIsFriendsOpen(true);
+    loadFriendships();
+  }
+
+  async function shareWithFriends(): Promise<boolean> {
+    if (!user) return false;
+    const { error: updateError } = await supabase
+      .from("profiles")
+      .update(visibilityToFlags("friends"))
+      .eq("user_id", user.id);
+    if (updateError) return false;
+    setVisibility("friends");
+    return true;
+  }
+
   const loadProfile = useCallback(async (userId: string, fallbackEmail: string) => {
     const fallbackUsername = toUsernameCandidate(fallbackEmail);
     const { data, error } = await supabase
       .from("profiles")
-      .select("username, is_public")
+      .select("username, is_public, friends_can_view")
       .eq("user_id", userId)
       .maybeSingle<ProfileRow>();
 
     if (error || !data) {
       setProfileUsername(fallbackUsername);
-      setProfileIsPublic(false);
+      setVisibility("private");
       return;
     }
 
     setProfileUsername(data.username);
-    setProfileIsPublic(data.is_public);
+    setVisibility(toVisibility(data));
   }, []);
 
   useEffect(() => {
@@ -264,6 +295,7 @@ export default function DashboardPage() {
       await loadMetricValues(data.session.user.id);
       setIsCheckingSession(false);
       loadInboxComments(data.session.user.id);
+      loadFriendships();
 
       // Surface release notes once per new release: open them automatically
       // when there's an entry this browser hasn't seen, then mark seen so it
@@ -311,13 +343,14 @@ export default function DashboardPage() {
       loadMetricDefinitions(session.user.id);
       loadMetricValues(session.user.id);
       loadInboxComments(session.user.id);
+      loadFriendships();
     });
 
     return () => {
       isMounted = false;
       subscription.unsubscribe();
     };
-  }, [loadEntries, loadProfile, loadMetricDefinitions, loadMetricValues, loadInboxComments, router]);
+  }, [loadEntries, loadProfile, loadMetricDefinitions, loadMetricValues, loadInboxComments, loadFriendships, router]);
 
   const email = user?.email ?? "";
   const username = useMemo(() => profileUsername || getEmailPrefix(email), [email, profileUsername]);
@@ -523,7 +556,7 @@ export default function DashboardPage() {
         <div className="relative mx-auto flex w-full max-w-7xl flex-col px-6 py-8">
           <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <ProfileHeader username={username} isPublic={profileIsPublic} onLogout={handleLogout} />
+              <ProfileHeader username={username} visibility={visibility} onLogout={handleLogout} />
 
               <div className="flex flex-wrap items-center gap-2">
                 {rewind ? (
@@ -559,6 +592,23 @@ export default function DashboardPage() {
                 >
                   Explore
                 </Link>
+
+                <button
+                  type="button"
+                  onClick={openFriends}
+                  className={`relative rounded-lg px-3 py-1.5 text-xs font-semibold uppercase tracking-wide transition ${
+                    isFriendsOpen
+                      ? "bg-emerald-600 text-white shadow-sm"
+                      : "border border-zinc-200 text-zinc-600 hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-zinc-600 dark:hover:bg-zinc-800"
+                  }`}
+                >
+                  Friends
+                  {incomingRequestCount ? (
+                    <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-zinc-900">
+                      {incomingRequestCount > 9 ? "9+" : incomingRequestCount}
+                    </span>
+                  ) : null}
+                </button>
 
                 <button
                   type="button"
@@ -697,11 +747,11 @@ export default function DashboardPage() {
           <ProfileSettings
             userId={user.id}
             initialUsername={profileUsername}
-            initialIsPublic={profileIsPublic}
+            initialVisibility={visibility}
             compact
             onUpdated={(next) => {
               setProfileUsername(next.username);
-              setProfileIsPublic(next.isPublic);
+              setVisibility(next.visibility);
               setIsSettingsOpen(false);
             }}
           />
@@ -724,6 +774,15 @@ export default function DashboardPage() {
             setIsCommentsOpen(false);
             openDayDetailByDate(comment.entry_date);
           }}
+        />
+      </SettingsModal>
+
+      <SettingsModal open={isFriendsOpen} title="Friends" onClose={() => setIsFriendsOpen(false)}>
+        <FriendsPanel
+          friendships={friendships}
+          visibility={visibility}
+          onChanged={loadFriendships}
+          onShareWithFriends={shareWithFriends}
         />
       </SettingsModal>
 
