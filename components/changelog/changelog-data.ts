@@ -18,6 +18,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: 13,
+    date: "2027-01-02",
+    tag: "improved",
+    title: "Comments are easier to find",
+    description:
+      "Every day in a profile's list now has a comment button that shows how many comments it has and opens them right there. The heatmap also shows your last 365 days instead of starting over in January.",
+  },
+  {
     id: 11,
     date: "2026-12-29",
     tag: "new",

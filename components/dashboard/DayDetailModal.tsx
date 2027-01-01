@@ -23,6 +23,7 @@ type DayDetailModalProps = {
   // ones belonging to `entry.entry_date`.
   metricDefs?: MetricDefinition[];
   metricValues?: MetricValue[];
+  onCommentCountChange?: (entryId: number, count: number) => void;
 };
 
 export function DayDetailModal({
@@ -34,6 +35,7 @@ export function DayDetailModal({
   hasNext,
   metricDefs = [],
   metricValues = [],
+  onCommentCountChange,
 }: DayDetailModalProps) {
   // Built-in metrics live on the entry, custom ones are looked up by date.
   // Definition order (sort_order) is preserved so the modal matches the log panel.
@@ -80,12 +82,14 @@ export function DayDetailModal({
     }
 
     function handleKeydown(event: KeyboardEvent) {
+      // Leave keys alone while typing a comment: closing or paging loses the draft.
+      const target = event.target as HTMLElement | null;
+      if (target?.tagName === "TEXTAREA" || target?.tagName === "INPUT") {
+        return;
+      }
+
       if (event.key === "Escape") {
-        // Leave Escape alone while typing a comment so a draft isn't lost.
-        const target = event.target as HTMLElement | null;
-        if (target?.tagName !== "TEXTAREA" && target?.tagName !== "INPUT") {
-          onClose();
-        }
+        onClose();
       } else if (event.key === "ArrowLeft") {
         onPrev();
       } else if (event.key === "ArrowRight") {
@@ -167,7 +171,12 @@ export function DayDetailModal({
         </div>
 
         {/* Keyed so paging to another day starts with a fresh list and empty draft. */}
-        <EntryComments key={entry.id} entryId={entry.id} entryOwnerId={entry.user_id} />
+        <EntryComments
+          key={entry.id}
+          entryId={entry.id}
+          entryOwnerId={entry.user_id}
+          onCountChange={onCommentCountChange}
+        />
 
         <div className="mt-5 flex items-center justify-between border-t border-zinc-100 pt-4 dark:border-zinc-800">
           <button

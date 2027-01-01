@@ -24,7 +24,7 @@
 
 ## 3. Heatmap Design
 ### 3.1 Year View (HeatmapYear)
-- **Layout**: 12 month blocks in horizontal `inline-flex min-w-max items-start gap-1.5`.
+- **Layout**: Month blocks covering the last 365 days (12-13, the oldest may be partial) in horizontal `inline-flex min-w-max items-start gap-1.5`.
 - **Month block**:
   - Label button (`text-[11px] font-medium text-zinc-500 hover:text-zinc-900 mb-2`) to jump to month view.
   - Grid: `grid` with `gridTemplateColumns: repeat(weekCount, 11px)`, `gridTemplateRows: repeat(7, 11px)`, `gap: 2.5px`.
@@ -64,7 +64,7 @@
 - Horizontal bar: labels `1` and `10` flanking 10 thin chips `h-3 w-2 rounded-[1px]` using the score palette.
 
 ## 4. Interaction Behavior
-- **Month label click (Year view)**: calls `onMonthClick(monthIndex)` → switch to month view and set active month.
+- **Month label click (Year view)**: calls `onMonthClick(year, monthIndex)` → switch to month view and set active month.
 - **Cell click**: only if `cell.entry` exists; opens DayDetailModal with that entry.
 - **Hover on cells**: shows native tooltip (date + score + note preview up to 70 chars). Non-interactive empty cells can be title-empty.
 - **Toggle buttons (TimeViewToggle)**: switch `viewMode` among year/month/week.

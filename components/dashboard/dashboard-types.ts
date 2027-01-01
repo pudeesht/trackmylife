@@ -69,6 +69,7 @@ export type DayCell = {
 
 export type YearMonthBlock = {
   label: string;
+  year: number;
   monthIndex: number;
   weekCount: number;
   cells: DayCell[];

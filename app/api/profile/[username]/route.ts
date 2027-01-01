@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { checkRateLimit } from "@/lib/ratelimit";
-import { computeStats, getRecentEntries } from "@/components/dashboard/dashboard-helpers";
+import { getRecentEntries } from "@/components/dashboard/dashboard-helpers";
 import type {
   DailyEntry,
   MetricDefinition,
@@ -74,7 +74,20 @@ export async function GET(
   }
 
   const entries = (entriesData ?? []) as DailyEntry[];
-  const currentYear = new Date().getFullYear();
+
+  // Comment counts are an extra: if this fails, the profile still loads without them.
+  const { data: countRows } = await serverSupabase
+    .from("daily_entries")
+    .select("id, entry_comments(count)")
+    .eq("user_id", profile.user_id)
+    .order("entry_date", { ascending: false })
+    .limit(500);
+
+  const commentCounts: Record<number, number> = {};
+  for (const row of countRows ?? []) {
+    const count = row.entry_comments[0]?.count ?? 0;
+    if (count) commentCounts[row.id] = count;
+  }
 
   // Custom metrics are public along with the rest of a public Daymap. Fetch the
   // owner's active metrics and their values so the profile can trend them.
@@ -102,9 +115,9 @@ export async function GET(
     exists: true,
     username: profile.username,
     is_public: true,
-    stats: computeStats(entries, currentYear),
     recent: getRecentEntries(entries),
     entries,
+    commentCounts,
     metricDefs,
     metricValues,
   });

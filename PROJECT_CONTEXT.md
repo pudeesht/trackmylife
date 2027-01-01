@@ -25,7 +25,7 @@
    - Edit existing entries by selecting date
 
 3. **Heatmap Visualization**
-   - **Year View:** 12 month blocks side by side
+   - **Year View:** The last 365 days as month blocks side by side (rolling, never resets in January)
      - Each month shows weeks as columns (Sunday → Saturday rows)
      - First day aligns to correct weekday row
      - Empty rows at month start/end for partial weeks
@@ -244,7 +244,8 @@ CREATE UNIQUE INDEX daily_entries_user_date_idx ON daily_entries(user_id, entry_
 - `getScoreColor(score)` — Return hex color for score 1–10
 - `getCellStyle(cell)` — Compute CSS style (background, opacity) for cell
 - `getCellTooltip(cell)` — Format hover text with date, score, note preview
-- `computeStats(entries, year)` — Calculate avg, streak, green days for a year
+- `buildRollingYearBlocks(entries, today)` — Month blocks for the last 365 days (dashboard and public profile)
+- `computeStats(entries, today)` — Calculate avg, streak, green days for the last 365 days
 - `getRecentEntries(entries)` — Sort and slice last 5 entries
 
 **Component Memoization**

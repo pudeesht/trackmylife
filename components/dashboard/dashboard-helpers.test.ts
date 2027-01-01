@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   formatDisplayDate,
   computeStats,
+  buildRollingYearBlocks,
   getRecentEntries,
   buildCurrentWeek,
   getCellTooltip,
@@ -12,6 +13,7 @@ import {
   formatMinutesShort,
   parseNoteBlocks,
   formatNoteInline,
+  formatCommentLabel,
 } from "./dashboard-helpers";
 import type { DailyEntry, DayCell } from "./dashboard-types";
 
@@ -59,15 +61,65 @@ describe("computeStats", () => {
       makeEntry("2026-03-01", 8),
       makeEntry("2026-03-02", 6),
       makeEntry("2026-03-04", 9),
-      makeEntry("2025-12-31", 10),
+      makeEntry("2025-03-04", 10), // one day outside the window
     ];
 
-    const stats = computeStats(entries, 2026);
+    const stats = computeStats(entries, new Date(2026, 2, 4, 12));
 
     expect(stats.daysLogged).toBe(3);
     expect(stats.averageRating).toBeCloseTo((8 + 6 + 9) / 3);
     expect(stats.bestStreak).toBe(2);
     expect(stats.greenDays).toBe(2);
+  });
+});
+
+describe("buildRollingYearBlocks", () => {
+  const daysIn = (today: Date, entries: DailyEntry[] = []) => {
+    const blocks = buildRollingYearBlocks(entries, today);
+    return { blocks, days: blocks.flatMap((block) => block.cells).filter((cell) => !cell.isEmpty) };
+  };
+
+  it("keeps last year's days visible in January", () => {
+    const { blocks, days } = daysIn(new Date(2027, 0, 2, 12), [
+      makeEntry("2026-01-02", 3),
+      makeEntry("2026-01-03", 4),
+      makeEntry("2026-12-31", 8),
+      makeEntry("2027-01-01", 9),
+    ]);
+
+    expect(blocks.map((block) => `${block.year}-${block.monthIndex}`)).toEqual([
+      ...Array.from({ length: 12 }, (_, month) => `2026-${month}`),
+      "2027-0",
+    ]);
+    expect(days[0].dateKey).toBe("2026-01-03");
+    expect(days.filter((cell) => !cell.isFuture)).toHaveLength(365);
+    expect(days.filter((cell) => cell.entry).map((cell) => cell.dateKey)).toEqual([
+      "2026-01-03",
+      "2026-12-31",
+      "2027-01-01",
+    ]);
+  });
+
+  it("trims the empty weeks from a partial first month", () => {
+    const { blocks, days } = daysIn(new Date(2026, 6, 30, 12));
+
+    expect(days[0].dateKey).toBe("2025-07-31");
+    expect(blocks[0].weekCount).toBe(1);
+    expect(days[0].col).toBe(0);
+  });
+
+  it("shows exactly the calendar year on December 31", () => {
+    const { blocks, days } = daysIn(new Date(2026, 11, 31, 12));
+
+    expect(blocks).toHaveLength(12);
+    expect(days[0].dateKey).toBe("2026-01-01");
+    expect(days).toHaveLength(365);
+  });
+});
+
+describe("formatCommentLabel", () => {
+  it("invites a first comment, then counts them", () => {
+    expect([0, 1, 2].map(formatCommentLabel)).toEqual(["Comment", "1 comment", "2 comments"]);
   });
 });
 

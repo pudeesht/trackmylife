@@ -13,6 +13,8 @@ type Viewer = { id: string; username: string | null };
 type EntryCommentsProps = {
   entryId: number;
   entryOwnerId: string;
+  // Must be a stable function: a new one each render would refetch the comments.
+  onCountChange?: (entryId: number, count: number) => void;
 };
 
 function formatCommentTime(timestamp: string): string {
@@ -24,7 +26,7 @@ function formatCommentTime(timestamp: string): string {
   });
 }
 
-export function EntryComments({ entryId, entryOwnerId }: EntryCommentsProps) {
+export function EntryComments({ entryId, entryOwnerId, onCountChange }: EntryCommentsProps) {
   const [viewer, setViewer] = useState<Viewer | null>(null);
   const [comments, setComments] = useState<EntryComment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -75,9 +77,10 @@ export function EntryComments({ entryId, entryOwnerId }: EntryCommentsProps) {
       setError("Could not load comments.");
     } else {
       setComments((data ?? []) as EntryComment[]);
+      onCountChange?.(entryId, data?.length ?? 0);
     }
     setIsLoading(false);
-  }, [fetchComments]);
+  }, [fetchComments, entryId, onCountChange]);
 
   useEffect(() => {
     let ignore = false;
@@ -88,6 +91,7 @@ export function EntryComments({ entryId, entryOwnerId }: EntryCommentsProps) {
         setError("Could not load comments.");
       } else {
         setComments((data ?? []) as EntryComment[]);
+        onCountChange?.(entryId, data?.length ?? 0);
       }
       setIsLoading(false);
     });
@@ -95,7 +99,7 @@ export function EntryComments({ entryId, entryOwnerId }: EntryCommentsProps) {
     return () => {
       ignore = true;
     };
-  }, [fetchComments]);
+  }, [fetchComments, entryId, onCountChange]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

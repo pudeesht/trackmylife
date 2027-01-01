@@ -135,6 +135,7 @@ export function buildYearMonthBlocks(year: number, entries: DailyEntry[], today 
 
     blocks.push({
       label: monthStart.toLocaleDateString(undefined, { month: "short" }),
+      year,
       monthIndex: m,
       weekCount,
       cells: monthCells,
@@ -142,6 +143,49 @@ export function buildYearMonthBlocks(year: number, entries: DailyEntry[], today 
   }
 
   return blocks;
+}
+
+// First day of the rolling year: 365 days ending today, inclusive.
+export function getRollingYearStartKey(today = new Date()): string {
+  return toDateKey(addDays(today, -364));
+}
+
+// The last 365 days as month blocks, oldest first, so January doesn't wipe the
+// heatmap. The oldest month is cut off at the window's first day; the current
+// month still shows its remaining days.
+export function buildRollingYearBlocks(entries: DailyEntry[], today = new Date()): YearMonthBlock[] {
+  const startKey = getRollingYearStartKey(today);
+  const firstMonth = startKey.slice(0, 7);
+  const lastMonth = toDateKey(today).slice(0, 7);
+  const thisYear = today.getFullYear();
+
+  return [thisYear - 1, thisYear]
+    .flatMap((year) => buildYearMonthBlocks(year, entries, today))
+    .filter((block) => {
+      const key = `${block.year}-${String(block.monthIndex + 1).padStart(2, "0")}`;
+      return key >= firstMonth && key <= lastMonth;
+    })
+    .map((block, index) => {
+      // The window can span two Januaries, so mark where each year begins.
+      const label =
+        index === 0 || block.monthIndex === 0 ? `${block.label} '${String(block.year).slice(-2)}` : block.label;
+      if (index > 0) {
+        return { ...block, label };
+      }
+
+      const cells = block.cells.map((cell) =>
+        !cell.isEmpty && cell.dateKey < startKey ? { ...cell, isEmpty: true, entry: undefined } : cell
+      );
+      const firstCol = Math.min(...cells.filter((cell) => !cell.isEmpty).map((cell) => cell.col));
+      return {
+        ...block,
+        label,
+        weekCount: block.weekCount - firstCol,
+        cells: cells
+          .filter((cell) => cell.col >= firstCol)
+          .map((cell) => ({ ...cell, col: cell.col - firstCol })),
+      };
+    });
 }
 
 export function buildYearGrid(year: number, entries: DailyEntry[], today = new Date()): {
@@ -228,8 +272,11 @@ export function buildCurrentWeek(today: Date, entries: DailyEntry[]): DayCell[] 
   return cells;
 }
 
-export function computeStats(entries: DailyEntry[], year: number): DashboardStats {
-  const yearEntries = entries.filter((entry) => new Date(entry.entry_date).getFullYear() === year);
+// Stats over the same rolling 365 days the heatmap shows.
+export function computeStats(entries: DailyEntry[], today = new Date()): DashboardStats {
+  const startKey = getRollingYearStartKey(today);
+  const todayKey = toDateKey(today);
+  const yearEntries = entries.filter((entry) => entry.entry_date >= startKey && entry.entry_date <= todayKey);
   const daysLogged = yearEntries.length;
   const total = yearEntries.reduce((sum, entry) => sum + entry.score, 0);
   const averageRating = daysLogged ? total / daysLogged : 0;
@@ -304,6 +351,12 @@ export function getBestAndWorst(entries: DailyEntry[]): { best: DailyEntry[]; wo
     .slice(0, 3);
 
   return { best, worst };
+}
+
+// Doubles as the call to action when a day has no comments yet.
+export function formatCommentLabel(count: number): string {
+  if (!count) return "Comment";
+  return count === 1 ? "1 comment" : `${count} comments`;
 }
 
 export function getRecentEntries(entries: DailyEntry[]): DailyEntry[] {

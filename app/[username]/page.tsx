@@ -1,15 +1,17 @@
 "use client";
 
-import { use, useEffect, useMemo, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { DayDetailModal } from "@/components/dashboard/DayDetailModal";
 import { HeatmapLegend } from "@/components/dashboard/HeatmapLegend";
 import { HeatmapYear } from "@/components/dashboard/HeatmapYear";
-import { NotePoints } from "@/components/dashboard/NotePoints";
+import { PublicEntryRow } from "@/components/dashboard/PublicEntryRow";
 import { StatsGrid } from "@/components/dashboard/StatsGrid";
 import { TrendsCard } from "@/components/dashboard/TrendsCard";
 import {
-  buildYearMonthBlocks,
+  buildRollingYearBlocks,
+  computeStats,
+  formatCommentLabel,
   formatDisplayDate,
   formatNoteInline,
   getBestAndWorst,
@@ -17,7 +19,6 @@ import {
 } from "@/components/dashboard/dashboard-helpers";
 import type {
   DailyEntry,
-  DashboardStats,
   MetricDefinition,
   MetricValue,
 } from "@/components/dashboard/dashboard-types";
@@ -26,9 +27,10 @@ type PublicProfileResponse = {
   exists: boolean;
   username: string;
   is_public: boolean;
-  stats?: DashboardStats;
   recent?: DailyEntry[];
   entries?: DailyEntry[];
+  // entry id -> number of comments; days without any are left out.
+  commentCounts?: Record<number, number>;
   metricDefs?: MetricDefinition[];
   metricValues?: MetricValue[];
 };
@@ -44,6 +46,7 @@ export default function PublicProfilePage({ params }: ProfilePageProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
 
+  const [commentCounts, setCommentCounts] = useState<Record<number, number>>({});
   const [activeModalDate, setActiveModalDate] = useState<string | null>(null);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
 
@@ -78,6 +81,7 @@ export default function PublicProfilePage({ params }: ProfilePageProps) {
         const data = (await response.json()) as PublicProfileResponse;
         if (!ignore) {
           setProfile(data);
+          setCommentCounts(data.commentCounts ?? {});
           setIsLoading(false);
         }
       } catch {
@@ -95,10 +99,18 @@ export default function PublicProfilePage({ params }: ProfilePageProps) {
     };
   }, [routeUsername]);
 
+  // Keeps every count on the page right after someone posts or deletes.
+  const handleCommentCountChange = useCallback((entryId: number, count: number) => {
+    setCommentCounts((current) =>
+      (current[entryId] ?? 0) === count ? current : { ...current, [entryId]: count }
+    );
+  }, []);
+
   const entries = useMemo(() => profile?.entries ?? [], [profile]);
   const metricDefs = useMemo(() => profile?.metricDefs ?? [], [profile]);
   const metricValues = useMemo(() => profile?.metricValues ?? [], [profile]);
-  const stats = profile?.stats;
+  // Computed here, not in the API, so "today" is the same day the heatmap uses.
+  const stats = useMemo(() => computeStats(entries, today), [entries, today]);
   const sortedEntries = useMemo(
     () => [...entries].sort((a, b) => b.entry_date.localeCompare(a.entry_date)),
     [entries]
@@ -124,8 +136,8 @@ export default function PublicProfilePage({ params }: ProfilePageProps) {
   }, [profile?.username, routeUsername]);
 
   const yearMonthBlocks = useMemo(
-    () => buildYearMonthBlocks(currentYear, entries, today),
-    [currentYear, entries, today]
+    () => buildRollingYearBlocks(entries, today),
+    [entries, today]
   );
 
   function openDayDetailByDate(dateKey: string) {
@@ -253,10 +265,10 @@ export default function PublicProfilePage({ params }: ProfilePageProps) {
 
         {copyFeedback ? <p className="mt-2 text-right text-xs text-zinc-500 dark:text-zinc-400">{copyFeedback}</p> : null}
 
-        {stats ? <StatsGrid stats={stats} /> : null}
+        <StatsGrid stats={stats} />
 
         <section className="mt-6">
-          <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{currentYear} heatmap</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400"><span>Last 365 days</span> <span className="font-normal normal-case tracking-normal">· open any day to read it and comment</span></p>
           <HeatmapYear
             monthBlocks={yearMonthBlocks}
             onMonthClick={() => {}}
@@ -290,6 +302,9 @@ export default function PublicProfilePage({ params }: ProfilePageProps) {
                     </span>
                   </div>
                   <p className="mt-1 text-sm text-zinc-900 dark:text-zinc-100">{getNotePreview(entry.note)}</p>
+                  <p className="mt-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    {formatCommentLabel(commentCounts[entry.id] ?? 0)}
+                  </p>
                 </button>
               ))}
             </div>
@@ -312,6 +327,9 @@ export default function PublicProfilePage({ params }: ProfilePageProps) {
                     </span>
                   </div>
                   <p className="mt-1 text-sm text-zinc-900 dark:text-zinc-100">{getNotePreview(entry.note)}</p>
+                  <p className="mt-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    {formatCommentLabel(commentCounts[entry.id] ?? 0)}
+                  </p>
                 </button>
               ))}
             </div>
@@ -322,22 +340,12 @@ export default function PublicProfilePage({ params }: ProfilePageProps) {
           <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">All entries</p>
           <div className="mt-3 divide-y divide-zinc-200 rounded-md border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
             {sortedEntries.map((entry) => (
-              <article key={`entry-${entry.id}`} className="flex items-start justify-between gap-4 p-4">
-                <div className="flex min-w-0 items-start gap-3">
-                  <span
-                    className="mt-1 block h-2.5 w-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: getScoreColor(entry.score) }}
-                  />
-                  <div className="min-w-0">
-                    <p className="text-sm text-zinc-600 dark:text-zinc-400">{formatDisplayDate(entry.entry_date)}</p>
-                    <NotePoints note={entry.note} className="mt-1" />
-                  </div>
-                </div>
-
-                <span className="shrink-0 text-sm font-semibold" style={{ color: getScoreColor(entry.score) }}>
-                  {entry.score}/10
-                </span>
-              </article>
+              <PublicEntryRow
+                key={`entry-${entry.id}`}
+                entry={entry}
+                commentCount={commentCounts[entry.id] ?? 0}
+                onCommentCountChange={handleCommentCountChange}
+              />
             ))}
           </div>
         </section>
@@ -352,6 +360,7 @@ export default function PublicProfilePage({ params }: ProfilePageProps) {
         hasNext={hasNextModalEntry}
         metricDefs={metricDefs}
         metricValues={metricValues}
+        onCommentCountChange={handleCommentCountChange}
       />
     </>
   );

@@ -3,7 +3,7 @@ import type { DayCell, YearMonthBlock } from "@/components/dashboard/dashboard-t
 
 type HeatmapYearProps = {
   monthBlocks: YearMonthBlock[];
-  onMonthClick: (monthIndex: number) => void;
+  onMonthClick: (year: number, monthIndex: number) => void;
   onCellClick: (cell: DayCell) => void;
   readOnly?: boolean;
   showTitle?: boolean;
@@ -14,19 +14,19 @@ export function HeatmapYear({ monthBlocks, onMonthClick, onCellClick, readOnly =
     <section className="mt-4">
       {showTitle ? (
         <div className="mb-3">
-          <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">Year View</h2>
+          <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">Last 365 days</h2>
         </div>
       ) : null}
 
       <div>
         <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
           {monthBlocks.map((month) => (
-            <article key={month.monthIndex} className="shrink-0">
+            <article key={`${month.year}-${month.monthIndex}`} className="shrink-0">
               <button
                 type="button"
                 onClick={() => {
                   if (!readOnly) {
-                    onMonthClick(month.monthIndex);
+                    onMonthClick(month.year, month.monthIndex);
                   }
                 }}
                 className={`mb-2 block text-[11px] font-medium text-zinc-500 transition dark:text-zinc-400 ${

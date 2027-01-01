@@ -10,7 +10,7 @@ import { DayDetailModal } from "@/components/dashboard/DayDetailModal";
 import {
   buildCurrentWeek,
   buildMonthGrid,
-  buildYearMonthBlocks,
+  buildRollingYearBlocks,
   getRecentEntries,
   getStreakStats,
   toDateKey,
@@ -79,7 +79,10 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [viewMode, setViewMode] = useState<ViewMode>("year");
-  const [activeMonth, setActiveMonth] = useState<number>(new Date().getMonth());
+  const [activeMonth, setActiveMonth] = useState(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
   const [activeModalDate, setActiveModalDate] = useState<string | null>(null);
   const [profileUsername, setProfileUsername] = useState<string>("user");
   const [profileIsPublic, setProfileIsPublic] = useState<boolean>(false);
@@ -117,7 +120,6 @@ export default function DashboardPage() {
 
   const today = useMemo(() => new Date(), []);
   const todayKey = useMemo(() => toDateKey(today), [today]);
-  const currentYear = today.getFullYear();
 
   const loadEntries = useCallback(async (userId: string) => {
     setIsLoadingEntries(true);
@@ -349,12 +351,12 @@ export default function DashboardPage() {
   const hasNextModalEntry = activeModalIndex >= 0 && activeModalIndex < sortedEntries.length - 1;
 
   const yearMonthBlocks = useMemo(
-    () => buildYearMonthBlocks(currentYear, entries, today),
-    [currentYear, entries, today]
+    () => buildRollingYearBlocks(entries, today),
+    [entries, today]
   );
   const monthCells = useMemo(
-    () => buildMonthGrid(currentYear, activeMonth, entries, today),
-    [activeMonth, currentYear, entries, today]
+    () => buildMonthGrid(activeMonth.year, activeMonth.month, entries, today),
+    [activeMonth, entries, today]
   );
   const weekCells = useMemo(() => buildCurrentWeek(today, entries), [today, entries]);
   const streak = useMemo(() => getStreakStats(entries, today), [entries, today]);
@@ -497,8 +499,8 @@ export default function DashboardPage() {
     setError(null);
   }
 
-  function handleMonthClick(monthIndex: number) {
-    setActiveMonth(monthIndex);
+  function handleMonthClick(year: number, month: number) {
+    setActiveMonth({ year, month });
     setViewMode("month");
   }
 
@@ -634,7 +636,7 @@ export default function DashboardPage() {
 
               {viewMode === "month" ? (
                 <HeatmapMonth
-                  monthTitle={new Date(currentYear, activeMonth, 1).toLocaleDateString(undefined, {
+                  monthTitle={new Date(activeMonth.year, activeMonth.month, 1).toLocaleDateString(undefined, {
                     month: "long",
                     year: "numeric",
                   })}
